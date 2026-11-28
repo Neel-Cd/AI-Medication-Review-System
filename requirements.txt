@@ -1,0 +1,2 @@
+# Add packages here one module at a time.
+streamlit>=1.35

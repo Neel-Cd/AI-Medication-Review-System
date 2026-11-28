@@ -1,0 +1,54 @@
+:root {
+  --teal: #0E9AA7;
+  --cyan: #3CC9D6;
+  --ink: #12313A;
+  --glass: rgba(255, 255, 255, 0.55);
+  --glass-edge: rgba(255, 255, 255, 0.8);
+}
+
+.stApp {
+  background:
+    radial-gradient(900px 500px at 8% -5%, rgba(60, 201, 214, 0.28), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(14, 154, 167, 0.18), transparent 55%),
+    #F2FAFA;
+}
+
+.block-container { max-width: 960px; padding-top: 3rem; }
+
+.mr-hero h1 {
+  font-size: 2.6rem;
+  line-height: 1.15;
+  margin: 0 0 0.6rem 0;
+  color: var(--ink);
+}
+.mr-hero p { font-size: 1.1rem; max-width: 40rem; color: #355660; }
+
+.mr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.mr-card {
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  border-radius: 18px;
+  padding: 1.1rem 1.2rem;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 30px rgba(14, 154, 167, 0.10);
+}
+.mr-card h3 { margin: 0 0 0.35rem 0; font-size: 1.05rem; color: var(--teal); }
+.mr-card p { margin: 0; font-size: 0.95rem; color: var(--ink); }
+
+.mr-notice {
+  border-left: 4px solid var(--teal);
+  background: var(--glass);
+  border-radius: 6px 14px 14px 6px;
+  padding: 0.9rem 1.1rem;
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .mr-hero h1 { font-size: 2rem; }
+}
