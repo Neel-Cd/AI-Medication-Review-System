@@ -18,3 +18,7 @@ DISCLAIMER = (
     "This tool only screens and reports. It does not give medical advice. "
     "It never changes a prescription. Always check with a doctor or pharmacist."
 )
+
+# RxNorm (free NIH web service, no API key needed)
+RXNORM_BASE_URL = "https://rxnav.nlm.nih.gov/REST"
+RXNORM_TIMEOUT_SECONDS = 10
