@@ -20,18 +20,40 @@ st.markdown(
       <p>Check a prescription for repeated medicines, missing dosage and known
       drug interactions. Get a short safety report.</p>
     </div>
-
-    <div class="mr-grid">
-      <div class="mr-card"><h3>Add medicines</h3>
-        <p>Upload a prescription photo or type the medicines in.</p></div>
-      <div class="mr-card"><h3>Find problems</h3>
-        <p>Spot duplicates, missing dosage and interactions from trusted sources.</p></div>
-      <div class="mr-card"><h3>Read the report</h3>
-        <p>Every finding is labeled Verified, Possible or Uncertain.</p></div>
-    </div>
-
-    <div class="mr-notice"><strong>Please note.</strong> {DISCLAIMER}</div>
     """,
+    unsafe_allow_html=True,
+)
+
+# (key, title, text, page to open). A page of None means that feature is not built yet.
+CARDS = [
+    ("card_add", "Add medicines",
+     "Upload a prescription photo or type the medicines in.",
+     "pages/1_Upload_or_Enter.py"),
+    ("card_find", "Find problems",
+     "Spot duplicates, missing dosage and interactions from trusted sources.",
+     None),
+    ("card_report", "Read the report",
+     "Every finding is labeled Verified, Possible or Uncertain.",
+     None),
+]
+
+# Each card is the HTML card plus a button that CSS stretches (invisibly) over the card,
+# so the whole card is clickable. See "Clickable dashboard cards" in assets/css/style.css.
+for column, (key, title, text, page) in zip(st.columns(len(CARDS)), CARDS):
+    with column:
+        with st.container(key=key):
+            st.markdown(
+                f'<div class="mr-card"><h3>{title}</h3><p>{text}</p></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button(f"Open {title}", key=f"open_{key}"):
+                if page:
+                    st.switch_page(page)
+                else:
+                    st.toast(f"{title} is not built yet. It is added in a later step.")
+
+st.markdown(
+    f'<div class="mr-notice"><strong>Please note.</strong> {DISCLAIMER}</div>',
     unsafe_allow_html=True,
 )
 

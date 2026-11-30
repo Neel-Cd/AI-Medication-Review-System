@@ -1,4 +1,6 @@
-"""Page 1: type in medicines, review them, then save. Photo upload comes in a later step."""
+"""Page 1: type in medicines, review them, save them, then (optionally) match them
+to RxNorm and confirm. Photo upload comes in a later step."""
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -12,6 +14,9 @@ import streamlit as st
 from medreview.config import ASSETS_DIR, DEFAULT_LANGUAGE, DISCLAIMER, LANGUAGES
 from medreview.extraction.manual_entry import (
     clean_rows, get_saved_medicines, save_manual_review,
+)
+from medreview.identification.workflow import (
+    MatchCache, candidate_rows, confirm_selected, current_confidence,
 )
 from medreview.utils.helpers import load_css
 
@@ -33,11 +38,15 @@ def reset_page() -> None:
     st.session_state.entries = []
     st.session_state.review_language = DEFAULT_LANGUAGE
     st.session_state.saved_id = None
+    st.session_state.results = {}          # medicine id -> latest match result
     st.session_state.editor_version = st.session_state.get("editor_version", 0) + 1
 
 
 if "stage" not in st.session_state:
     reset_page()
+st.session_state.setdefault("results", {})
+if "match_cache" not in st.session_state:  # remembers lookups for this browser session
+    st.session_state.match_cache = MatchCache()
 
 
 def to_table(items) -> pd.DataFrame:
@@ -46,6 +55,56 @@ def to_table(items) -> pd.DataFrame:
         [{"Medicine name": getattr(i, "name", None) or getattr(i, "raw_name", ""),
           "Strength": i.strength or "", "Frequency": i.frequency or "",
           "Duration": i.duration or ""} for i in items])
+
+
+def md_safe(text) -> str:
+    """Stop typed text from being read as Markdown formatting."""
+    return re.sub(r"([\\`*_\[\]#~<>])", r"\\\1", str(text))
+
+
+def render_match_block(med) -> None:
+    """One saved medicine: find matches, pick one, confirm it."""
+    result = st.session_state.results.get(med.id)
+    with st.container(border=True):
+        details = " · ".join(p for p in (med.strength, med.frequency, med.duration) if p)
+        st.markdown(f"**{md_safe(med.raw_name)}**" + (f" — {md_safe(details)}" if details else ""))
+
+        if med.confidence == "Verified":
+            st.success(f"Verified: {md_safe(med.normalized_name)} (RxCUI {med.rxcui})")
+            return
+
+        if result is None or result.status == "error":   # no pointless repeat searches
+            label = "Try again" if result is not None else "Find matches"
+            if st.button(label, key=f"find_{med.id}"):
+                try:
+                    with st.spinner("Searching RxNorm..."):
+                        result = st.session_state.match_cache.find(med.raw_name)
+                    st.session_state.results[med.id] = result
+                except ValueError as exc:
+                    st.error(str(exc))
+
+        st.caption(f"Status: {current_confidence(med, result)}")
+        if result is None:
+            return
+        if result.status == "error":
+            st.error(result.message)
+        elif result.status == "none":
+            st.warning(result.message)
+        else:
+            (st.info if result.status == "match" else st.warning)(result.message)
+            st.dataframe(pd.DataFrame(candidate_rows(result)), hide_index=True)
+            labels = {c.rxcui: f"{c.name} (RxCUI {c.rxcui})" for c in result.candidates}
+            chosen = st.radio("Choose the correct match", options=list(labels),
+                              format_func=labels.get, index=None, key=f"pick_{med.id}")
+            if st.button("Confirm this match", type="primary",
+                         key=f"confirm_{med.id}", disabled=chosen is None):
+                try:
+                    confirm_selected(med.id, result, chosen)
+                except (ValueError, sqlite3.Error, OSError) as exc:
+                    st.error(f"The match could not be saved. Details: {exc}")
+                else:
+                    st.session_state.results.pop(med.id, None)
+                    st.rerun()
 
 
 st.markdown(
@@ -119,7 +178,7 @@ elif st.session_state.stage == "confirm":
         st.session_state.stage = "edit"
         st.rerun()
 
-# ---------- Stage 3: saved ----------
+# ---------- Stage 3: saved, then match ----------
 else:
     review_id = st.session_state.saved_id
     try:
@@ -130,8 +189,15 @@ else:
     st.success(f"Saved {len(saved)} medicine{'s' if len(saved) != 1 else ''} "
                f"as review #{review_id}.")
     st.dataframe(to_table(saved), hide_index=True)
-    st.caption("Names are not matched to a drug database yet. "
-               "Safety checks are added in later steps.")
+
+    st.subheader("Match medicines (optional)")
+    st.caption("Look each medicine up in RxNorm, a free drug name database. "
+               "Your original names and details are never changed. "
+               "Only matches you confirm become Verified. "
+               "Matching checks names only. Safety checks are added in later steps.")
+    for med in saved:
+        render_match_block(med)
+
     if st.button("Start a new list"):
         reset_page()
         st.rerun()
